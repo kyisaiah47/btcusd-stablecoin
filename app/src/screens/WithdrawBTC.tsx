@@ -13,17 +13,17 @@
 
 import React, { useState, useCallback } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Alert,
   ActivityIndicator,
   Linking,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { COLORS, BRIDGE } from '../constants';
+import { BRIDGE, COLORS, FONTS } from '../constants';
+import { Icon, Page, PillButton, Row } from '../components';
+import { showAlert } from '../utils/alert';
+import { btc } from '../utils/money';
 import { useStore } from '../store';
 import { xverseWallet } from '../services/xverse';
 import { BridgeWithdrawalStatus } from '../types';
@@ -121,22 +121,22 @@ export function WithdrawBTC() {
   // Validate and proceed to confirmation
   const handleProceedToConfirm = useCallback(() => {
     if (state.amountSats <= 0n) {
-      Alert.alert('Invalid Amount', 'Please enter a valid amount');
+      showAlert('Invalid Amount', 'Please enter a valid amount');
       return;
     }
 
     if (Number(state.amountSats) < BRIDGE.MIN_DEPOSIT_SATS) {
-      Alert.alert('Amount Too Low', `Minimum withdrawal is ${BRIDGE.MIN_DEPOSIT_SATS} sats`);
+      showAlert('Amount Too Low', `Minimum withdrawal is ${BRIDGE.MIN_DEPOSIT_SATS} sats`);
       return;
     }
 
     if (state.amountSats > wbtcBalance) {
-      Alert.alert('Insufficient Balance', 'You do not have enough wBTC');
+      showAlert('Insufficient Balance', 'You do not have enough wBTC');
       return;
     }
 
     if (!state.btcAddress) {
-      Alert.alert('Missing Address', 'Please enter a BTC receiving address');
+      showAlert('Missing Address', 'Please enter a BTC receiving address');
       return;
     }
 
@@ -151,7 +151,7 @@ export function WithdrawBTC() {
       state.btcAddress.startsWith('2');
 
     if (!isValidAddress) {
-      Alert.alert('Invalid Address', 'Please enter a valid Bitcoin address');
+      showAlert('Invalid Address', 'Please enter a valid Bitcoin address');
       return;
     }
 
@@ -227,573 +227,157 @@ export function WithdrawBTC() {
   const feeAmount = Number(state.amountSats) * (BRIDGE.BRIDGE_FEE_BPS / 10000);
   const receiveAmount = Number(state.amountSats) - feeAmount;
 
-  // Render step content
+  const received = btc(BigInt(Math.max(0, Math.floor(receiveAmount))));
+
   const renderStep = () => {
     switch (state.step) {
       case WithdrawalStep.EnterDetails:
         return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Withdraw wBTC to BTC</Text>
-            <Text style={styles.stepDescription}>
-              Enter the amount and your Bitcoin receiving address.
-            </Text>
-
-            {/* Amount Input */}
-            <View style={styles.inputGroup}>
-              <View style={styles.inputLabelRow}>
-                <Text style={styles.inputLabel}>Amount</Text>
-                <TouchableOpacity onPress={handleSetMax}>
-                  <Text style={styles.maxButton}>Max: {wbtcBalanceBtc.toFixed(8)} wBTC</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="0.00"
-                  placeholderTextColor={COLORS.textSecondary}
-                  keyboardType="decimal-pad"
-                  value={state.amountBtc}
-                  onChangeText={handleAmountChange}
-                />
-                <Text style={styles.inputSuffix}>wBTC</Text>
-              </View>
-              {state.amountSats > 0n && (
-                <Text style={styles.satsLabel}>
-                  = {state.amountSats.toString()} satoshis
-                </Text>
-              )}
-            </View>
-
-            {/* BTC Address Input */}
-            <View style={styles.inputGroup}>
-              <View style={styles.inputLabelRow}>
-                <Text style={styles.inputLabel}>BTC Receiving Address</Text>
-                <TouchableOpacity onPress={handleGetXverseAddress}>
-                  <Text style={styles.xverseButton}>Use Xverse</Text>
-                </TouchableOpacity>
-              </View>
+          <>
+            <Text style={styles.title}>Send Bitcoin home</Text>
+            <View style={[styles.amountRow, { marginTop: 16 }]}>
               <TextInput
-                style={styles.addressInput}
-                placeholder="bc1q... or tb1q..."
-                placeholderTextColor={COLORS.textSecondary}
-                value={state.btcAddress}
-                onChangeText={handleAddressChange}
-                autoCapitalize="none"
-                autoCorrect={false}
+                accessibilityLabel="Amount in BTC"
+                style={styles.amountInput}
+                placeholder="0"
+                placeholderTextColor={COLORS.grey}
+                keyboardType="decimal-pad"
+                value={state.amountBtc}
+                onChangeText={handleAmountChange}
               />
+              <Text style={styles.unit}>BTC</Text>
             </View>
-
-            <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                (state.amountSats <= 0n || !state.btcAddress) && styles.buttonDisabled,
-              ]}
-              onPress={handleProceedToConfirm}
-              disabled={state.amountSats <= 0n || !state.btcAddress}
-            >
-              <Text style={styles.primaryButtonText}>Continue</Text>
-            </TouchableOpacity>
-          </View>
+            <View style={[styles.labelRow, { marginTop: 0 }]}>
+              <Text style={styles.label}>of {btc(wbtcBalance)} BTC available</Text>
+              <PillButton label="Max" onPress={handleSetMax} outline small />
+            </View>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>Send to</Text>
+              <Text accessibilityRole="button" style={styles.link} onPress={handleGetXverseAddress}>
+                Use my Xverse address
+              </Text>
+            </View>
+            <TextInput
+              accessibilityLabel="Bitcoin address"
+              style={styles.addressInput}
+              placeholder="Bitcoin address"
+              placeholderTextColor={COLORS.grey}
+              value={state.btcAddress}
+              onChangeText={handleAddressChange}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </>
         );
 
       case WithdrawalStep.Confirm:
         return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Confirm Withdrawal</Text>
-            <Text style={styles.stepDescription}>
-              Please review the details before confirming.
-            </Text>
-
-            <View style={styles.summaryCard}>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>You Send</Text>
-                <Text style={styles.summaryValue}>{state.amountBtc} wBTC</Text>
-              </View>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Bridge Fee ({BRIDGE.BRIDGE_FEE_BPS / 100}%)</Text>
-                <Text style={styles.summaryValue}>
-                  -{(feeAmount / 100000000).toFixed(8)} BTC
-                </Text>
-              </View>
-              <View style={styles.divider} />
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabelBold}>You Receive</Text>
-                <Text style={styles.summaryValueBold}>
-                  {(receiveAmount / 100000000).toFixed(8)} BTC
-                </Text>
-              </View>
+          <>
+            <Text style={styles.label}>You receive</Text>
+            <Text style={[styles.title, { marginBottom: 20 }]}>{received} BTC</Text>
+            <View style={styles.addressBox}>
+              <Text style={[styles.label, { color: COLORS.ink }]}>Going to</Text>
+              <Text style={[styles.address, { marginBottom: 0 }]}>{state.btcAddress}</Text>
             </View>
-
-            <View style={styles.addressPreview}>
-              <Text style={styles.addressPreviewLabel}>To Address:</Text>
-              <Text style={styles.addressPreviewValue} numberOfLines={2}>
-                {state.btcAddress}
-              </Text>
-            </View>
-
-            <View style={styles.warningCard}>
-              <Text style={styles.warningText}>
-                Please verify the receiving address is correct. Bitcoin transactions cannot be reversed.
-              </Text>
-            </View>
-
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={styles.backButton}
-                onPress={() => setState((prev) => ({ ...prev, step: WithdrawalStep.EnterDetails }))}
-              >
-                <Text style={styles.backButtonText}>Back</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.confirmButton, isLoading && styles.buttonDisabled]}
-                onPress={handleSubmitWithdrawal}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color={COLORS.text} />
-                ) : (
-                  <Text style={styles.confirmButtonText}>Confirm Withdrawal</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
+            <Row label="You send" value={`${state.amountBtc} wBTC`} />
+            <Row
+              label={`Fee (${BRIDGE.BRIDGE_FEE_BPS / 100}%)`}
+              value={`${btc(BigInt(Math.ceil(feeAmount)))} BTC`}
+              last
+            />
+            <Text style={styles.text}>Check the address. Bitcoin can't be called back once sent.</Text>
+          </>
         );
 
       case WithdrawalStep.Processing:
         return (
-          <View style={styles.stepContent}>
-            <View style={styles.processingIcon}>
-              <ActivityIndicator size="large" color={COLORS.primary} />
+          <>
+            <View style={styles.check}>
+              <ActivityIndicator size="large" color={COLORS.ink} />
             </View>
-            <Text style={styles.stepTitle}>Processing Withdrawal</Text>
-            <Text style={styles.stepDescription}>
-              Your withdrawal is being processed. This may take a few minutes.
-            </Text>
-
-            <View style={styles.statusCard}>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Withdrawal ID:</Text>
-                <Text style={styles.statusValue}>{state.withdrawalId}</Text>
-              </View>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Amount:</Text>
-                <Text style={styles.statusValue}>{state.amountBtc} wBTC</Text>
-              </View>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Status:</Text>
-                <Text style={[styles.statusValue, styles.statusProcessing]}>Processing</Text>
-              </View>
-            </View>
-          </View>
+            <Text style={styles.title}>Sending your Bitcoin</Text>
+            <Text style={styles.text}>This can take 10 to 30 minutes.</Text>
+            <Row label="Amount" value={`${state.amountBtc} wBTC`} />
+            <Row label="Withdrawal number" value={state.withdrawalId ?? ''} last />
+          </>
         );
 
       case WithdrawalStep.Complete:
         return (
-          <View style={styles.stepContent}>
-            <View style={styles.successIcon}>
-              <Text style={styles.successEmoji}>&#10003;</Text>
+          <>
+            <View style={styles.check}>
+              <Icon name="check" size={44} />
             </View>
-            <Text style={styles.stepTitle}>Withdrawal Complete!</Text>
-            <Text style={styles.stepDescription}>
-              {(receiveAmount / 100000000).toFixed(8)} BTC has been sent to your address.
-            </Text>
+            <Text style={styles.title}>Bitcoin sent</Text>
+            <Text style={styles.text}>{received} BTC is on its way to your address.</Text>
+          </>
+        );
+    }
+  };
 
+  const renderButtons = () => {
+    switch (state.step) {
+      case WithdrawalStep.EnterDetails:
+        return (
+          <PillButton
+            label="Continue"
+            onPress={handleProceedToConfirm}
+            disabled={state.amountSats <= 0n || !state.btcAddress}
+          />
+        );
+      case WithdrawalStep.Confirm:
+        return <PillButton label={`Send ${received} BTC`} onPress={handleSubmitWithdrawal} loading={isLoading} />;
+      case WithdrawalStep.Processing:
+        return null;
+      case WithdrawalStep.Complete:
+        return (
+          <View style={styles.buttons}>
+            <PillButton label="Send more" onPress={handleReset} />
             {state.btcTxHash && (
-              <TouchableOpacity
-                style={styles.viewTxButton}
-                onPress={handleViewTransaction}
-              >
-                <Text style={styles.viewTxButtonText}>View Transaction</Text>
-              </TouchableOpacity>
+              <PillButton label="View transaction" onPress={handleViewTransaction} outline />
             )}
-
-            <TouchableOpacity style={styles.primaryButton} onPress={handleReset}>
-              <Text style={styles.primaryButtonText}>New Withdrawal</Text>
-            </TouchableOpacity>
           </View>
         );
     }
   };
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Withdraw BTC</Text>
-        <Text style={styles.headerSubtitle}>Convert wBTC back to BTC</Text>
-      </View>
-
-      {/* Progress Indicator */}
-      <View style={styles.progressIndicator}>
+    <Page
+      title="Withdraw Bitcoin"
+      onBack={
+        state.step === WithdrawalStep.Confirm
+          ? () => setState((prev) => ({ ...prev, step: WithdrawalStep.EnterDetails }))
+          : undefined
+      }
+      footer={renderButtons()}
+    >
+      <View style={styles.progress}>
         {[0, 1, 2, 3].map((step) => (
-          <View key={step} style={styles.progressStep}>
-            <View
-              style={[
-                styles.progressDot,
-                state.step >= step && styles.progressDotActive,
-                state.step === step && styles.progressDotCurrent,
-              ]}
-            />
-            {step < 3 && (
-              <View
-                style={[
-                  styles.progressLine,
-                  state.step > step && styles.progressLineActive,
-                ]}
-              />
-            )}
-          </View>
+          <View key={step} style={[styles.segment, state.step >= step && styles.segmentOn]} />
         ))}
       </View>
-
-      {/* Content */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {state.error && (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{state.error}</Text>
-          </View>
-        )}
-
-        {renderStep()}
-
-        {/* Info Section */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>Withdrawal Info</Text>
-          <Text style={styles.infoText}>
-            • Minimum withdrawal: {BRIDGE.MIN_DEPOSIT_SATS.toLocaleString()} sats{'\n'}
-            • Bridge fee: {BRIDGE.BRIDGE_FEE_BPS / 100}%{'\n'}
-            • Estimated time: 10-30 minutes{'\n'}
-            • Withdrawals are processed in batches
-          </Text>
-        </View>
-      </ScrollView>
-    </View>
+      {state.error && <Text style={styles.error}>{state.error}</Text>}
+      {renderStep()}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  headerSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  progressIndicator: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-    marginBottom: 24,
-  },
-  progressStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  progressDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-  },
-  progressDotActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  progressDotCurrent: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
-  progressLine: {
-    width: 50,
-    height: 2,
-    backgroundColor: COLORS.border,
-  },
-  progressLineActive: {
-    backgroundColor: COLORS.primary,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  stepContent: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 24,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  stepTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  stepDescription: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 24,
-    textAlign: 'center',
-  },
-  inputGroup: {
-    marginBottom: 20,
-  },
-  inputLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  inputLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  maxButton: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  xverseButton: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-  },
-  input: {
-    flex: 1,
-    color: COLORS.text,
-    fontSize: 24,
-    fontWeight: '600',
-    paddingVertical: 16,
-  },
-  inputSuffix: {
-    color: COLORS.textSecondary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  satsLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  addressInput: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    color: COLORS.text,
-    fontSize: 14,
-  },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  summaryCard: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  summaryLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  summaryValue: {
-    color: COLORS.text,
-    fontSize: 14,
-  },
-  summaryLabelBold: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  summaryValueBold: {
-    color: COLORS.success,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: 12,
-  },
-  addressPreview: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-  },
-  addressPreviewLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  addressPreviewValue: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontFamily: 'monospace',
-  },
-  warningCard: {
-    backgroundColor: 'rgba(251, 191, 36, 0.1)',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: COLORS.warning,
-  },
-  warningText: {
-    color: COLORS.warning,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  backButton: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: COLORS.textSecondary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  confirmButton: {
-    flex: 2,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  confirmButtonText: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  processingIcon: {
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  statusCard: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    padding: 16,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  statusLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  statusValue: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  statusProcessing: {
-    color: COLORS.warning,
-  },
-  successIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  successEmoji: {
-    fontSize: 32,
-    color: COLORS.text,
-  },
-  viewTxButton: {
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  viewTxButtonText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-  errorCard: {
-    backgroundColor: '#331111',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.danger,
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 14,
-  },
-  infoCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  infoTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  infoText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-  },
+  progress: { flexDirection: 'row', gap: 6, marginBottom: 28 },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.line },
+  segmentOn: { backgroundColor: COLORS.ink },
+  title: { fontFamily: FONTS.black, fontSize: 36, lineHeight: 39, letterSpacing: -1, color: COLORS.ink },
+  text: { fontFamily: FONTS.medium, fontSize: 17, lineHeight: 24, color: COLORS.grey, marginTop: 8, marginBottom: 20 },
+  error: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.danger, marginBottom: 16 },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', borderBottomWidth: 2, borderBottomColor: COLORS.ink, marginBottom: 10 },
+  amountInput: { flex: 1, minWidth: 0, fontFamily: FONTS.black, fontSize: 52, color: COLORS.ink, paddingVertical: 6 },
+  unit: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
+  label: { fontFamily: FONTS.medium, fontSize: 16, color: COLORS.grey },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 8 },
+  link: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, textDecorationLine: 'underline' },
+  addressInput: { fontFamily: FONTS.medium, fontSize: 17, color: COLORS.ink, borderWidth: 1.5, borderColor: COLORS.ink, borderRadius: 18, paddingHorizontal: 18, height: 56 },
+  addressBox: { backgroundColor: COLORS.teal, borderRadius: 28, padding: 22, marginBottom: 12 },
+  address: { fontFamily: FONTS.bold, fontSize: 20, lineHeight: 27, color: COLORS.ink, marginTop: 4, marginBottom: 16 },
+  buttons: { gap: 10 },
+  check: { width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.teal, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
 });

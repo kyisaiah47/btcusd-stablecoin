@@ -38,51 +38,23 @@ export const NETWORK = {
   EXPLORER: 'https://sepolia.starkscan.co',
 } as const;
 
-// UI constants - Purple/Pink DeFi theme
+// UI constants - flat teal, black and white
 export const COLORS = {
-  // Primary palette - Pink
-  primary: '#FF82FC',
-  primaryLight: '#FFA8FE',
-  primaryDark: '#E060E0',
-
-  // Accent colors - Purple
-  secondary: '#D46BFF',
-  accent: '#B44EE0',
-
-  // Status colors
-  success: '#4ADE80',
-  warning: '#FBBF24',
-  danger: '#FF4757',
-
-  // Background - deep dark
-  background: '#161316',
-  backgroundGradientStart: '#1E1A1E',
-  backgroundGradientEnd: '#161316',
-
-  // Surface/Card colors - glassmorphism
-  surface: 'rgba(255, 255, 255, 0.06)',
-  surfaceLight: 'rgba(255, 255, 255, 0.10)',
-  surfaceBorder: 'rgba(255, 255, 255, 0.12)',
-
-  // Glass effect
-  glass: 'rgba(255, 255, 255, 0.04)',
-  glassBorder: 'rgba(255, 255, 255, 0.10)',
-
-  // Text
-  text: '#FFFFFF',
-  textSecondary: '#A3A3A3',
-  textMuted: 'rgba(255, 255, 255, 0.4)',
-
-  // Border
-  border: 'rgba(255, 255, 255, 0.12)',
+  teal: '#6FE2B4',
+  ink: '#0B0B0B',
+  white: '#FFFFFF',
+  paper: '#F6F1EB',
+  grey: '#6B645D',
+  line: '#E3DCD3',
+  danger: '#B42318',
 } as const;
 
-// Typography
+// Typography (loaded in App.tsx)
 export const FONTS = {
-  regular: 'HelveticaNeue',
-  medium: 'HelveticaNeue-Medium',
-  semibold: 'HelveticaNeue-Medium', // Helvetica doesn't have semibold
-  bold: 'HelveticaNeue-Bold',
+  medium: 'Figtree_500Medium',
+  semibold: 'Figtree_600SemiBold',
+  bold: 'Figtree_800ExtraBold',
+  black: 'Figtree_900Black',
 } as const;
 
 // Bridge configuration

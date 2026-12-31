@@ -124,9 +124,10 @@ export function usePosition(): PositionState & PositionActions {
 
     // Required collateral = debt * MIN_COLLATERAL_RATIO / (btcPrice * 1e10 / 1e8)
     // Simplified: required = debt * MIN_COLLATERAL_RATIO * 1e8 / (btcPrice * 1e10 * 10000)
+    // Rounded up: rounding down leaves the position just under 150%, which is rejected.
+    const divisor = btcPrice * BigInt(1e10) * 10000n;
     const requiredCollateral =
-      (debt * BigInt(PROTOCOL.MIN_COLLATERAL_RATIO) * BigInt(1e8)) /
-      (btcPrice * BigInt(1e10) * 10000n);
+      (debt * BigInt(PROTOCOL.MIN_COLLATERAL_RATIO) * BigInt(1e8) + divisor - 1n) / divisor;
 
     if (requiredCollateral >= collateral) return 0n;
     return collateral - requiredCollateral;

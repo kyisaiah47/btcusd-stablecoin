@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "app",
+    "name": "BTCUSD",
     "slug": "app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#6FE2B4"
     },
     "ios": {
       "supportsTablet": true
@@ -18,7 +18,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#6FE2B4"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false

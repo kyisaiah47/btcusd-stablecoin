@@ -13,18 +13,17 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Alert,
-  ActivityIndicator,
   Clipboard,
   Linking,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { COLORS, BRIDGE } from '../constants';
+import { BRIDGE, COLORS, FONTS } from '../constants';
+import { Icon, Page, PillButton, Row } from '../components';
+import { showAlert } from '../utils/alert';
+import { btc } from '../utils/money';
 import { useStore } from '../store';
 import { xverseWallet } from '../services/xverse';
 import { bridgeApi } from '../services/bridge-api';
@@ -140,17 +139,17 @@ export function DepositBTC() {
   // Generate deposit address via backend API
   const handleGenerateAddress = useCallback(async () => {
     if (state.amountSats <= 0n) {
-      Alert.alert('Invalid Amount', 'Please enter a valid BTC amount');
+      showAlert('Invalid Amount', 'Please enter a valid BTC amount');
       return;
     }
 
     if (Number(state.amountSats) < BRIDGE.MIN_DEPOSIT_SATS) {
-      Alert.alert('Amount Too Low', `Minimum deposit is ${BRIDGE.MIN_DEPOSIT_SATS} sats`);
+      showAlert('Amount Too Low', `Minimum deposit is ${BRIDGE.MIN_DEPOSIT_SATS} sats`);
       return;
     }
 
     if (Number(state.amountSats) > BRIDGE.MAX_DEPOSIT_SATS) {
-      Alert.alert('Amount Too High', `Maximum deposit is ${BRIDGE.MAX_DEPOSIT_SATS} sats`);
+      showAlert('Amount Too High', `Maximum deposit is ${BRIDGE.MAX_DEPOSIT_SATS} sats`);
       return;
     }
 
@@ -215,7 +214,7 @@ export function DepositBTC() {
             clearInterval(pollingRef.current);
           }
           setState((prev) => ({ ...prev, step: DepositStep.Complete }));
-          Alert.alert(
+          showAlert(
             'Deposit Complete!',
             `${(deposit.amountSats / 100000000).toFixed(8)} wBTC has been minted to your Starknet address.`
           );
@@ -241,7 +240,7 @@ export function DepositBTC() {
   const handleCopyAddress = useCallback(() => {
     if (state.depositAddress) {
       Clipboard.setString(state.depositAddress);
-      Alert.alert('Copied', 'Address copied to clipboard');
+      showAlert('Copied', 'Address copied to clipboard');
     }
   }, [state.depositAddress]);
 
@@ -291,7 +290,7 @@ export function DepositBTC() {
           clearInterval(pollingRef.current);
         }
         setState((prev) => ({ ...prev, step: DepositStep.Complete }));
-        Alert.alert(
+        showAlert(
           'Deposit Complete!',
           `${(deposit.amountSats / 100000000).toFixed(8)} wBTC has been minted to your Starknet address.`
         );
@@ -332,527 +331,148 @@ export function DepositBTC() {
     });
   }, [wallet.address]);
 
-  // Render step content
+  const waiting = state.step === DepositStep.WaitingForDeposit;
+
   const renderStep = () => {
     switch (state.step) {
       case DepositStep.ConnectWallet:
         return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Connect Xverse Wallet</Text>
-            <Text style={styles.stepDescription}>
-              Connect your Xverse wallet to deposit BTC and receive wBTC on Starknet.
+          <>
+            <Text style={styles.title}>Bring your Bitcoin over</Text>
+            <Text style={styles.text}>
+              Connect Xverse, send Bitcoin to your own deposit address, and it arrives as wBTC on
+              Starknet. It takes 3 confirmations, about 30 minutes.
             </Text>
-            <TouchableOpacity
-              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-              onPress={handleConnectXverse}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={COLORS.text} />
-              ) : (
-                <Text style={styles.primaryButtonText}>Connect Xverse</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+          </>
         );
 
       case DepositStep.EnterAmount:
         return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Enter Amount</Text>
-            <Text style={styles.stepDescription}>
-              Enter the amount of BTC you want to deposit.
-            </Text>
-
-            <View style={styles.inputContainer}>
+          <>
+            <Text style={styles.title}>How much?</Text>
+            <View style={[styles.amountRow, { marginTop: 16 }]}>
               <TextInput
-                style={styles.input}
-                placeholder="0.00"
-                placeholderTextColor={COLORS.textSecondary}
+                accessibilityLabel="Amount in BTC"
+                style={styles.amountInput}
+                placeholder="0"
+                placeholderTextColor={COLORS.grey}
                 keyboardType="decimal-pad"
                 value={state.amountBtc}
                 onChangeText={handleAmountChange}
               />
-              <Text style={styles.inputSuffix}>BTC</Text>
+              <Text style={styles.unit}>BTC</Text>
             </View>
-
-            {state.amountSats > 0n && (
-              <Text style={styles.satsLabel}>
-                = {state.amountSats.toString()} satoshis
-              </Text>
-            )}
-
-            <View style={styles.addressInfo}>
-              <Text style={styles.addressLabel}>Your BTC Address:</Text>
-              <Text style={styles.addressValue}>
-                {state.btcAddress?.slice(0, 16)}...
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.primaryButton,
-                (isLoading || state.amountSats <= 0n) && styles.buttonDisabled,
-              ]}
-              onPress={handleGenerateAddress}
-              disabled={isLoading || state.amountSats <= 0n}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={COLORS.text} />
-              ) : (
-                <Text style={styles.primaryButtonText}>Generate Deposit Address</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            <Text style={styles.label}>
+              From {btc(BigInt(BRIDGE.MIN_DEPOSIT_SATS))} to {btc(BigInt(BRIDGE.MAX_DEPOSIT_SATS))} BTC
+            </Text>
+            <Row label="From" value={state.btcAddress ? `${state.btcAddress.slice(0, 16)}…` : 'Xverse'} last />
+          </>
         );
 
       case DepositStep.WaitingForDeposit:
       case DepositStep.Confirming:
         return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>
-              {state.step === DepositStep.WaitingForDeposit
-                ? 'Waiting for Deposit'
-                : 'Confirming Transaction'}
+          <>
+            <Text style={styles.title}>
+              {waiting ? `Send ${state.amountBtc} BTC` : 'Bitcoin is on its way'}
             </Text>
-            <Text style={styles.stepDescription}>
-              {state.step === DepositStep.WaitingForDeposit
-                ? 'Send BTC to the deposit address below.'
-                : `Waiting for Bitcoin confirmations (${state.confirmations}/${state.requiredConfirmations})`}
+            <Text style={styles.text}>
+              {waiting
+                ? 'Send it to the address below.'
+                : `${state.confirmations} of ${state.requiredConfirmations} confirmations`}
             </Text>
-
-            {/* Deposit Address */}
             {state.depositAddress && (
-              <View style={styles.addressCard}>
-                <Text style={styles.addressCardLabel}>Send BTC to:</Text>
-                <Text style={styles.addressCardValue} selectable>
+              <View style={styles.addressBox}>
+                <Text style={[styles.label, { color: COLORS.ink }]}>Deposit address</Text>
+                <Text style={styles.address} selectable>
                   {state.depositAddress}
                 </Text>
-                <View style={styles.addressActions}>
-                  <TouchableOpacity
-                    style={styles.addressActionButton}
-                    onPress={handleCopyAddress}
-                  >
-                    <Text style={styles.addressActionText}>Copy</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.addressActionButton, styles.addressActionPrimary]}
-                    onPress={handleOpenXverse}
-                  >
-                    <Text style={styles.addressActionTextPrimary}>Send with Xverse</Text>
-                  </TouchableOpacity>
-                </View>
+                <PillButton label="Copy address" onPress={handleCopyAddress} outline small />
               </View>
             )}
-
-            <View style={styles.statusCard}>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Amount:</Text>
-                <Text style={styles.statusValue}>{state.amountBtc} BTC</Text>
-              </View>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Deposit ID:</Text>
-                <Text style={styles.statusValue}>{state.depositId?.slice(0, 12)}...</Text>
-              </View>
-              <View style={styles.statusRow}>
-                <Text style={styles.statusLabel}>Confirmations:</Text>
-                <Text style={styles.statusValue}>
-                  {state.confirmations}/{state.requiredConfirmations}
-                </Text>
-              </View>
-              {state.btcTxHash && (
-                <TouchableOpacity onPress={handleViewTransaction}>
-                  <View style={styles.statusRow}>
-                    <Text style={styles.statusLabel}>Transaction:</Text>
-                    <Text style={[styles.statusValue, styles.linkText]}>
-                      {state.btcTxHash.slice(0, 12)}... (View)
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-              {state.expiresAt && (
-                <View style={styles.statusRow}>
-                  <Text style={styles.statusLabel}>Expires:</Text>
-                  <Text style={styles.statusValue}>
-                    {new Date(state.expiresAt * 1000).toLocaleString()}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.progressBar}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${(state.confirmations / state.requiredConfirmations) * 100}%` },
-                ]}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.secondaryButton, isLoading && styles.buttonDisabled]}
-              onPress={handleCheckStatus}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={COLORS.primary} />
-              ) : (
-                <Text style={styles.secondaryButtonText}>Refresh Status</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            <Row label="Confirmations" value={`${state.confirmations} of ${state.requiredConfirmations}`} />
+            <Row label="Deposit number" value={`${state.depositId?.slice(0, 12)}…`} last={!state.expiresAt} />
+            {state.expiresAt && (
+              <Row label="Expires" value={new Date(state.expiresAt * 1000).toLocaleString()} last />
+            )}
+            {state.btcTxHash && (
+              <Text accessibilityRole="link" style={styles.link} onPress={handleViewTransaction}>
+                View transaction
+              </Text>
+            )}
+          </>
         );
 
       case DepositStep.Complete:
         return (
-          <View style={styles.stepContent}>
-            <View style={styles.successIcon}>
-              <Text style={styles.successEmoji}>&#10003;</Text>
+          <>
+            <View style={styles.check}>
+              <Icon name="check" size={44} />
             </View>
-            <Text style={styles.stepTitle}>Deposit Complete!</Text>
-            <Text style={styles.stepDescription}>
-              {state.amountBtc} wBTC has been minted to your Starknet wallet.
-              You can now deposit it as collateral to mint BTCUSD.
+            <Text style={styles.title}>Your Bitcoin is here</Text>
+            <Text style={styles.text}>
+              {state.amountBtc} wBTC is in your Starknet wallet. Deposit it to borrow dollars.
             </Text>
-
-            <TouchableOpacity style={styles.primaryButton} onPress={handleReset}>
-              <Text style={styles.primaryButtonText}>Deposit More</Text>
-            </TouchableOpacity>
-          </View>
+          </>
         );
     }
   };
 
-  return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Deposit BTC</Text>
-        <Text style={styles.headerSubtitle}>Bridge BTC to wBTC via Atomiq</Text>
-      </View>
-
-      {/* Progress Indicator */}
-      <View style={styles.progressIndicator}>
-        {[0, 1, 2, 3, 4].map((step) => (
-          <View key={step} style={styles.progressStep}>
-            <View
-              style={[
-                styles.progressDot,
-                state.step >= step && styles.progressDotActive,
-                state.step === step && styles.progressDotCurrent,
-              ]}
-            />
-            {step < 4 && (
-              <View
-                style={[
-                  styles.progressLine,
-                  state.step > step && styles.progressLineActive,
-                ]}
-              />
-            )}
+  const renderButtons = () => {
+    switch (state.step) {
+      case DepositStep.ConnectWallet:
+        return <PillButton label="Connect Xverse" onPress={handleConnectXverse} loading={isLoading} />;
+      case DepositStep.EnterAmount:
+        return (
+          <PillButton
+            label="Get deposit address"
+            onPress={handleGenerateAddress}
+            loading={isLoading}
+            disabled={state.amountSats <= 0n}
+          />
+        );
+      case DepositStep.WaitingForDeposit:
+      case DepositStep.Confirming:
+        return (
+          <View style={styles.buttons}>
+            {waiting && <PillButton label="Send with Xverse" onPress={handleOpenXverse} />}
+            <PillButton label="Check again" onPress={handleCheckStatus} loading={isLoading} outline />
           </View>
+        );
+      case DepositStep.Complete:
+        return <PillButton label="Deposit more" onPress={handleReset} />;
+    }
+  };
+
+  return (
+    <Page title="Deposit Bitcoin" footer={renderButtons()}>
+      <View style={styles.progress}>
+        {[0, 1, 2, 3, 4].map((step) => (
+          <View key={step} style={[styles.segment, state.step >= step && styles.segmentOn]} />
         ))}
       </View>
-
-      {/* Content */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {state.error && (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{state.error}</Text>
-          </View>
-        )}
-
-        {renderStep()}
-
-        {/* Info Section */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>How It Works</Text>
-          <Text style={styles.infoText}>
-            1. Connect your Xverse Bitcoin wallet{'\n'}
-            2. Enter the amount of BTC to deposit{'\n'}
-            3. Send BTC to the generated address{'\n'}
-            4. Wait for 3 confirmations (~30 min){'\n'}
-            5. wBTC is minted to your Starknet address
-          </Text>
-        </View>
-      </ScrollView>
-    </View>
+      {state.error && <Text style={styles.error}>{state.error}</Text>}
+      {renderStep()}
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-  },
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  headerSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  progressIndicator: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-    marginBottom: 24,
-  },
-  progressStep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  progressDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-  },
-  progressDotActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  progressDotCurrent: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
-  progressLine: {
-    width: 40,
-    height: 2,
-    backgroundColor: COLORS.border,
-  },
-  progressLineActive: {
-    backgroundColor: COLORS.primary,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  stepContent: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 24,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  stepTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  stepDescription: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    backgroundColor: 'transparent',
-    paddingVertical: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: COLORS.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  input: {
-    flex: 1,
-    color: COLORS.text,
-    fontSize: 24,
-    fontWeight: '600',
-    paddingVertical: 16,
-  },
-  inputSuffix: {
-    color: COLORS.textSecondary,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  satsLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 16,
-  },
-  addressInfo: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 24,
-  },
-  addressLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  addressValue: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontFamily: 'monospace',
-  },
-  statusCard: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  statusLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-  },
-  statusValue: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 4,
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: COLORS.primary,
-    borderRadius: 4,
-  },
-  successIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  successEmoji: {
-    fontSize: 32,
-    color: COLORS.text,
-  },
-  errorCard: {
-    backgroundColor: '#331111',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.danger,
-  },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 14,
-  },
-  infoCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  infoTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  infoText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  addressCard: {
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  addressCardLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 8,
-  },
-  addressCardValue: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontFamily: 'monospace',
-    marginBottom: 12,
-    lineHeight: 20,
-  },
-  addressActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  addressActionButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-  },
-  addressActionPrimary: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  addressActionText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  addressActionTextPrimary: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  linkText: {
-    color: COLORS.primary,
-    textDecorationLine: 'underline',
-  },
+  progress: { flexDirection: 'row', gap: 6, marginBottom: 28 },
+  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: COLORS.line },
+  segmentOn: { backgroundColor: COLORS.ink },
+  title: { fontFamily: FONTS.black, fontSize: 36, lineHeight: 39, letterSpacing: -1, color: COLORS.ink },
+  text: { fontFamily: FONTS.medium, fontSize: 17, lineHeight: 24, color: COLORS.grey, marginTop: 8, marginBottom: 20 },
+  error: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.danger, marginBottom: 16 },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', borderBottomWidth: 2, borderBottomColor: COLORS.ink, marginBottom: 10 },
+  amountInput: { flex: 1, minWidth: 0, fontFamily: FONTS.black, fontSize: 52, color: COLORS.ink, paddingVertical: 6 },
+  unit: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
+  label: { fontFamily: FONTS.medium, fontSize: 16, color: COLORS.grey },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, marginBottom: 8 },
+  link: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, textDecorationLine: 'underline' },
+  addressInput: { fontFamily: FONTS.medium, fontSize: 17, color: COLORS.ink, borderWidth: 1.5, borderColor: COLORS.ink, borderRadius: 18, paddingHorizontal: 18, height: 56 },
+  addressBox: { backgroundColor: COLORS.teal, borderRadius: 28, padding: 22, marginBottom: 12 },
+  address: { fontFamily: FONTS.bold, fontSize: 20, lineHeight: 27, color: COLORS.ink, marginTop: 4, marginBottom: 16 },
+  buttons: { gap: 10 },
+  check: { width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.teal, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
 });
